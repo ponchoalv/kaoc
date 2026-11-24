@@ -7,7 +7,7 @@ LIBS := packages/aoc/aoc.kt
 
 SESSION?=123
 YEAR?=2018
-DAY?=20
+DAY?=21
 DIRECTORY?=src/${YEAR}/${DAY}/
 CURRENT_FILE?=${DIRECTORY}main.kt
 
@@ -34,11 +34,11 @@ clean:
 
 build/aoc.klib: $(LIBS)
 	@mkdir -p $(@D)
-	kotlinc-native $(LIBS) -p library -o $(basename $@)
+	kotlinc-native -opt $(LIBS) -p library -o $(basename $@)
 
 build/aoc_${YEAR}_${DAY}.kexe: build/aoc.klib $(CURRENT_FILE)
 	@mkdir -p $(@D)
-	kotlinc-native $(CURRENT_FILE) -l $< -o $(basename $@)
+	kotlinc-native -opt $(CURRENT_FILE) -l $< -o $(basename $@)
 
 build: build/aoc_${YEAR}_${DAY}.kexe
 
