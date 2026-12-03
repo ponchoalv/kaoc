@@ -280,3 +280,182 @@ fun <N> dijkstra(start: N, neighbors: (N) -> Iterable<Pair<N, Long>>): Map<N, Lo
     println(costoMinimo(inicio, destino))    // 4: rodear por el piso es más barato.
     println(costoMinimo(inicio, Vec2(0, 1))) // 1: mismo inicio, reutiliza los costos.
 */
+
+class PriorityQueue<T>(
+    private val comparator: Comparator<T>,
+    initialCapacity: Int = 16
+) : Iterable<T> {
+
+    private var queue: Array<Any?> = arrayOfNulls(initialCapacity.coerceAtLeast(1))
+    var size: Int = 0
+        private set
+
+    fun isEmpty(): Boolean = size == 0
+    fun isNotEmpty(): Boolean = size != 0
+
+    fun clear() {
+        queue.fill(null, 0, size)
+        size = 0
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    fun peek(): T? = if (size == 0) null else queue.get(0) as T
+
+    /** Inserts an element. Amortized O(log₄ n) */
+    fun offer(element: T): Boolean {
+        val i = size
+        if (i >= queue.size) grow(i + 1)
+        size = i + 1
+        if (i == 0) {
+            queue.set(0, element)
+        } else {
+            siftUp(i, element)
+        }
+        return true
+    }
+
+    fun add(element: T): Boolean = offer(element)
+
+    /** Removes and returns the highest-priority element. O(log₄ n) */
+    @Suppress("UNCHECKED_CAST")
+    fun poll(): T? {
+        if (size == 0) return null
+        val s = --size
+        val result = queue.get(0) as T
+        val x = queue[s] as T
+        queue[s] = null
+        if (s != 0) {
+            siftDown(0, x)
+        }
+        return result
+    }
+
+    /** Bulk-inserts elements using Floyd's O(n) heapify when building from scratch. */
+    fun addAll(elements: Collection<T>) {
+        if (elements.isEmpty()) return
+        val wasEmpty = size == 0
+        val needed = size + elements.size
+        if (needed > queue.size) grow(needed)
+
+        for (e in elements) {
+            queue[size++] = e
+        }
+
+        if (wasEmpty && size > 1) {
+            val lastParent = (size - 2) ushr 2
+            @Suppress("UNCHECKED_CAST")
+            for (i in lastParent downTo 0) {
+                siftDown(i, queue[i] as T)
+            }
+        } else if (!wasEmpty) {
+            @Suppress("UNCHECKED_CAST")
+            for (i in (size - elements.size) until size) {
+                siftUp(i, queue[i] as T)
+            }
+        }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun siftUp(k: Int, x: T) {
+        var idx = k
+        val q = queue
+        val comp = comparator
+        while (idx > 0) {
+            val parentIdx = (idx - 1) ushr 2
+            val parent = q[parentIdx] as T
+            if (comp.compare(x, parent) >= 0) break
+            q[idx] = parent
+            idx = parentIdx
+        }
+        q[idx] = x
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun siftDown(k: Int, x: T) {
+        var idx = k
+        val q = queue
+        val n = size
+        val comp = comparator
+
+        while (true) {
+            val firstChild = (idx shl 2) + 1
+            if (firstChild >= n) break
+
+            var minChildIdx = firstChild
+            var minChild = q[firstChild] as T
+
+            val end = minOf(firstChild + 4, n)
+            var c = firstChild + 1
+            while (c < end) {
+                val candidate = q[c] as T
+                if (comp.compare(candidate, minChild) < 0) {
+                    minChild = candidate
+                    minChildIdx = c
+                }
+                c++
+            }
+
+            if (comp.compare(x, minChild) <= 0) break
+            q[idx] = minChild
+            idx = minChildIdx
+        }
+        q[idx] = x
+    }
+
+    private fun grow(minCapacity: Int) {
+        val oldCapacity = queue.size
+        val newCapacity = oldCapacity + if (oldCapacity < 64) oldCapacity + 2 else (oldCapacity ushr 1)
+        queue = queue.copyOf(maxOf(newCapacity, minCapacity))
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    override fun iterator(): Iterator<T> = object : Iterator<T> {
+        private var cursor = 0
+        override fun hasNext(): Boolean = cursor < size
+        override fun next(): T {
+            if (cursor >= size) throw NoSuchElementException()
+            return queue[cursor++] as T
+        }
+    }
+}
+
+
+// Example how to use the priority queue
+// data class NetworkPacket(
+//     val id: Int,
+//     val priority: Int, // Lower number = higher priority
+//     val payload: String
+// )
+
+// fun main() {
+//     // 1. Initialize with a custom comparator and optional initial capacity
+//     val packetQueue = PriorityQueue<NetworkPacket>(
+//         comparator = compareBy { it.priority },
+//         initialCapacity = 32
+//     )
+
+//     // 2. Bulk-load an initial batch in O(n) time using Floyd's heapify
+//     packetQueue.addAll(
+//         listOf(
+//             NetworkPacket(id = 101, priority = 5, payload = "Analytics"),
+//             NetworkPacket(id = 102, priority = 1, payload = "System Alert"),
+//             NetworkPacket(id = 103, priority = 3, payload = "User Message")
+//         )
+//     )
+
+//     // 3. Insert individual items dynamically in O(log₄ n) time
+//     packetQueue.offer(NetworkPacket(id = 104, priority = 0, payload = "Emergency Stop"))
+//     packetQueue.offer(NetworkPacket(id = 105, priority = 2, payload = "Audio Stream"))
+
+//     // 4. Inspect the highest-priority item without removing it
+//     println("Next up: ${packetQueue.peek()}") 
+//     // Output: Next up: NetworkPacket(id=104, priority=0, payload=Emergency Stop)
+
+//     // 5. Drain the queue in strict priority order
+//     println("\nProcessing packets:")
+//     while (packetQueue.isNotEmpty()) {
+//         val packet = packetQueue.poll()
+//         println("Handled #${packet?.id} [P${packet?.priority}]: ${packet?.payload}")
+//     }
+// }
+
